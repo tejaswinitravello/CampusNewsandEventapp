@@ -1,4 +1,4 @@
 package app.campusnewsevents.tejaswinis3567095
 
-class DetailsScreen {
+class EventDetails {
 }
