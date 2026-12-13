@@ -1,249 +1,601 @@
 package app.campusnewsevents.tejaswinis3567095
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.database.ValueEventListener
 
-private data class NewsItem(
+data class CampusNewsItem(
+    val id: String,
     val title: String,
     val category: String,
-    val date: String,
-    val summary: String
+    val summary: String,
+    val imageUrl: String? = null,
+    val publishedAt: String
 )
 
-private data class CampusEvent(
+data class CampusEventItem(
+    val id: String,
     val title: String,
-    val date: String,
+    val dateLabel: String,
     val time: String,
-    val venue: String
+    val venue: String,
+    val organizer: String,
+    val imageUrl: String? = null
 )
 
-private val sampleNews = listOf(
-    NewsItem(
-        title = "Library extends evening hours",
-        category = "Campus",
-        date = "November 21",
-        summary = "The main library will stay open later during the exam period."
-    ),
-    NewsItem(
-        title = "Student research showcase announced",
-        category = "Academics",
-        date = "November 20",
-        summary = "Students are invited to share projects at this year's showcase."
-    ),
-    NewsItem(
-        title = "Campus cleanup day this weekend",
-        category = "Community",
-        date = "November 19",
-        summary = "Join fellow students to help care for shared campus spaces."
-    )
-)
-
-private val sampleEvents = listOf(
-    CampusEvent(
-        title = "Open Mic Night",
-        date = "November 24",
-        time = "6:00 PM",
-        venue = "Student Center"
-    ),
-    CampusEvent(
-        title = "Career and Internship Fair",
-        date = "November 27",
-        time = "10:00 AM",
-        venue = "Main Hall"
-    )
-)
+private val CampusBackground = Color(0xFFF7F8F4)
+private val CampusInk = Color(0xFF1E2A24)
+private val CampusMuted = Color(0xFF778078)
+private val CampusGreen = Color(0xFF28634C)
+private val CampusLine = Color(0xFFE7EBE5)
 
 @Composable
-fun CampusHomeScreen() {
-    var searchText by remember { mutableStateOf("") }
-    var selectedCategory by remember { mutableStateOf("All") }
+fun CampusHomeFirebaseScreen(
+    studentName: String,
+    onSearchClick: () -> Unit,
+    onNewsClick: (String) -> Unit,
+    onEventsClick: () -> Unit,
+    onCalendarClick: () -> Unit,
+    onProfileClick: () -> Unit,
+    onRegisterClick: (String) -> Unit
+) {
+    var news by remember { mutableStateOf(emptyList<CampusNewsItem>()) }
+    var events by remember { mutableStateOf(emptyList<CampusEventItem>()) }
 
-    val categories = listOf("All", "Campus", "Academics", "Community")
+    DisposableEffect(Unit) {
+        val database = FirebaseDatabase.getInstance()
 
-    val filteredNews = sampleNews.filter { news ->
-        val matchesCategory =
-            selectedCategory == "All" || news.category == selectedCategory
-        val matchesSearch =
-            news.title.contains(searchText, ignoreCase = true) ||
-                    news.summary.contains(searchText, ignoreCase = true)
+        val newsRef = database.getReference("newsByUser")
+        val eventsRef = database.getReference("eventsByUser")
 
-        matchesCategory && matchesSearch
-    }
+        val newsListener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                news = snapshot.children
+                    .flatMap { userSnapshot ->
+                        val userKey = userSnapshot.key ?: return@flatMap emptyList()
 
-    Scaffold(
-        containerColor = Color(0xFFF7F8FA),
-        bottomBar = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color.White)
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                Text("🏠  Home", fontWeight = FontWeight.Bold)
-                Text("📰  News")
-                Text("📅  Events")
-                Text("♡  Saved")
+                        userSnapshot.children.mapNotNull { post ->
+                            val postId = post.key ?: return@mapNotNull null
+
+                            val title = post.child("title")
+                                .getValue(String::class.java)
+                                ?: return@mapNotNull null
+
+                            CampusNewsItem(
+                                id = "$userKey/$postId",
+                                title = title,
+                                category = post.child("category")
+                                    .getValue(String::class.java).orEmpty(),
+                                summary = post.child("summary")
+                                    .getValue(String::class.java).orEmpty(),
+                                imageUrl = post.child("imageUrl")
+                                    .getValue(String::class.java),
+                                publishedAt = post.child("publishedAt")
+                                    .getValue(String::class.java).orEmpty()
+                            )
+                        }
+                    }
+                    .sortedByDescending { it.publishedAt }
+            }
+
+            override fun onCancelled(error: DatabaseError) {
+                // Add logging or error UI here if needed.
             }
         }
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            item {
-                Text(
-                    text = "Campus Connect",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Your campus, all in one place",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.Gray
-                )
+
+        val eventsListener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                events = snapshot.children
+                    .flatMap { userSnapshot ->
+                        val posterKey = userSnapshot.key ?: return@flatMap emptyList()
+
+
+                        userSnapshot.children.mapNotNull { post ->
+                            val eventId = post.key ?: return@mapNotNull null
+
+                            val title = post.child("title")
+                                .getValue(String::class.java)
+                                ?: return@mapNotNull null
+
+                            CampusEventItem(
+                                id = "$posterKey/$eventId",
+                                title = title,
+                                dateLabel = post.child("dateLabel")
+                                    .getValue(String::class.java).orEmpty(),
+                                time = post.child("time")
+                                    .getValue(String::class.java).orEmpty(),
+                                venue = post.child("venue")
+                                    .getValue(String::class.java).orEmpty(),
+                                organizer = post.child("organizer")
+                                    .getValue(String::class.java).orEmpty(),
+                                imageUrl = post.child("imageUrl")
+                                    .getValue(String::class.java)
+                            )
+                        }
+                    }
             }
 
-            item {
-                OutlinedTextField(
-                    value = searchText,
-                    onValueChange = { searchText = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Search campus news") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp)
-                )
+            override fun onCancelled(error: DatabaseError) {
+                // Add logging or error UI here if needed.
             }
+        }
 
-            item {
-                Text(
-                    text = "Browse by category",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(Modifier.height(8.dp))
+        newsRef.addValueEventListener(newsListener)
+        eventsRef.addValueEventListener(eventsListener)
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    categories.forEach { category ->
-                        FilterChip(
-                            selected = selectedCategory == category,
-                            onClick = { selectedCategory = category },
-                            label = { Text(category) }
-                        )
+        onDispose {
+            newsRef.removeEventListener(newsListener)
+            eventsRef.removeEventListener(eventsListener)
+        }
+    }
+
+    CampusHomeScreen(
+        studentName = studentName,
+        news = news,
+        events = events,
+        onSearchClick = onSearchClick,
+        onNewsClick = onNewsClick,
+        onEventsClick = onEventsClick,
+        onCalendarClick = onCalendarClick,
+        onProfileClick = onProfileClick,
+        onRegisterClick = onRegisterClick
+    )
+}
+
+@Composable
+fun CampusHomeScreen(
+    studentName: String,
+    news: List<CampusNewsItem>,
+    events: List<CampusEventItem>,
+    onSearchClick: () -> Unit,
+    onNewsClick: (String) -> Unit,
+    onEventsClick: () -> Unit,
+    onCalendarClick: () -> Unit,
+    onProfileClick: () -> Unit,
+    onRegisterClick: (String) -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = CampusBackground
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(bottom = 20.dp)
+            ) {
+                item {
+                    CampusHeader(
+                        studentName = studentName,
+                        onProfileClick = onProfileClick
+                    )
+                }
+
+                item {
+                    SearchBar(onClick = onSearchClick)
+                }
+
+                item {
+                    SectionHeading(
+                        title = "Your campus, up to date",
+                        subtitle = "The latest from around college"
+                    )
+                }
+
+                item {
+                    CategoryRow(
+                        categories = listOf("All", "Announcements", "Campus life", "Academics", "Sports")
+                    )
+                }
+
+                item {
+                    val latestNews = news.take(3)
+                    if (latestNews.isEmpty()) {
+                        EmptySectionMessage("No campus news yet")
+                    } else {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            latestNews.forEach { item ->
+                                NewsCard(
+                                    news = item,
+                                    onClick = { onNewsClick(item.id) }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    SectionHeading(
+                        title = "Coming up",
+                        subtitle = "Make plans for campus",
+                        actionLabel = "See all",
+                        onActionClick = onEventsClick
+                    )
+                }
+
+                item {
+                    if (events.isEmpty()) {
+                        EmptySectionMessage("No upcoming events")
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .horizontalScroll(rememberScrollState())
+                                .padding(start = 20.dp, end = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            events.take(5).forEach { event ->
+                                EventCard(
+                                    event = event,
+                                    onClick = { onRegisterClick(event.id) }
+                                )
+                            }
+                        }
                     }
                 }
             }
 
-            item {
-                Text(
-                    text = "Upcoming events",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            items(sampleEvents) { event ->
-                EventCard(event = event)
-            }
-
-            item {
-                Text(
-                    text = "Latest campus news",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            if (filteredNews.isEmpty()) {
-                item {
-                    Text(
-                        text = "No news found. Try another search or category.",
-                        color = Color.Gray
-                    )
-                }
-            } else {
-                items(filteredNews) { news ->
-                    NewsCard(news = news)
-                }
-            }
+            CampusBottomNavigation(
+                selected = "Home",
+                onHomeClick = {},
+                onNewsClick = onSearchClick,
+                onCalendarClick = onCalendarClick,
+                onProfileClick = onProfileClick
+            )
         }
     }
 }
 
 @Composable
-private fun NewsCard(news: NewsItem) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White)
+private fun CampusHeader(
+    studentName: String,
+    onProfileClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "CAMPUS CONNECT",
+                color = CampusGreen,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.5.sp
+            )
+            Spacer(Modifier.height(5.dp))
+            Text(
+                text = "Good morning, $studentName",
+                color = CampusInk,
+                fontSize = 21.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "Here’s what’s happening today",
+                color = CampusMuted,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(top = 3.dp)
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .clip(CircleShape)
+                .background(Color(0xFFDCE9DF))
+                .clickable(onClick = onProfileClick),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("👤", fontSize = 20.sp)
+        }
+    }
+}
+
+@Composable
+private fun SearchBar(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.White)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 15.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("⌕", color = CampusMuted, fontSize = 22.sp)
+        Text(
+            text = "Search news, events, and more",
+            color = CampusMuted,
+            fontSize = 14.sp,
+            modifier = Modifier.padding(start = 10.dp)
+        )
+    }
+}
+
+@Composable
+private fun SectionHeading(
+    title: String,
+    subtitle: String,
+    actionLabel: String? = null,
+    onActionClick: (() -> Unit)? = null
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, color = CampusInk, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(
+                subtitle,
+                color = CampusMuted,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 3.dp)
+            )
+        }
+
+        if (actionLabel != null && onActionClick != null) {
+            Text(
+                text = actionLabel,
+                color = CampusGreen,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onActionClick)
+                    .padding(8.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun CategoryRow(categories: List<String>) {
+    Row(
+        modifier = Modifier
+            .horizontalScroll(rememberScrollState())
+            .padding(start = 20.dp, end = 8.dp, bottom = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        categories.forEachIndexed { index, category ->
+            val selected = index == 0
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(110.dp)
-                    .background(Color(0xFFE5EAF3), RoundedCornerShape(12.dp)),
-                contentAlignment = androidx.compose.ui.Alignment.Center
+                    .clip(CircleShape)
+                    .background(if (selected) CampusGreen else Color.White)
+                    .clickable { }
+                    .padding(horizontal = 15.dp, vertical = 9.dp)
             ) {
-                Text("News image", color = Color.Gray)
+                Text(
+                    category,
+                    color = if (selected) Color.White else CampusMuted,
+                    fontSize = 12.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                )
             }
-
-            Spacer(Modifier.height(12.dp))
-            Text(news.category, color = Color(0xFF345995))
-            Text(news.title, fontWeight = FontWeight.Bold)
-            Text(news.date, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-            Spacer(Modifier.height(4.dp))
-            Text(news.summary, style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(8.dp))
-            Text("♡  Save article", color = Color(0xFF345995))
         }
     }
 }
 
 @Composable
-private fun EventCard(event: CampusEvent) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White)
+private fun NewsCard(
+    news: CampusNewsItem,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color.White)
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(event.title, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(4.dp))
-            Text("${event.date} · ${event.time}")
-            Text("Venue: ${event.venue}", color = Color.Gray)
-            Spacer(Modifier.height(8.dp))
-            Button(onClick = { /* Add event action  */ }) {
-                Text("View event")
+        Box(
+            modifier = Modifier
+                .size(width = 94.dp, height = 96.dp)
+                .clip(RoundedCornerShape(13.dp))
+                .background(Color(0xFFE4EEE6)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("📰", fontSize = 30.sp)
+        }
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 13.dp, end = 4.dp)
+        ) {
+            Text(
+                news.category.uppercase(),
+                color = CampusGreen,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.7.sp
+            )
+            Text(
+                news.title,
+                color = CampusInk,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 5.dp)
+            )
+            Text(
+                news.summary,
+                color = CampusMuted,
+                fontSize = 11.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            Text(
+                news.publishedAt,
+                color = CampusMuted,
+                fontSize = 10.sp,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+        }
+
+        Text("›", color = CampusMuted, fontSize = 24.sp)
+    }
+}
+
+@Composable
+private fun EventCard(
+    event: CampusEventItem,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .width(250.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color.White)
+            .clickable(onClick = onClick)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(112.dp)
+                .background(Color(0xFFDCE9DF))
+                .padding(14.dp),
+            contentAlignment = Alignment.TopStart
+        ) {
+            Column(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(Color.White)
+                    .padding(horizontal = 11.dp, vertical = 7.dp)
+            ) {
+                Text(
+                    event.dateLabel,
+                    color = CampusGreen,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
+        }
+
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(
+                event.title,
+                color = CampusInk,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                "◷  ${event.time}",
+                color = CampusMuted,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+            Text(
+                "⌖  ${event.venue}",
+                color = CampusMuted,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            Text(
+                "Register for event  →",
+                color = CampusGreen,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 12.dp)
+            )
         }
     }
 }
 
-@Preview(showBackground = true)
 @Composable
-private fun CampusHomeScreenPreview() {
-    MaterialTheme {
-        CampusHomeScreen()
+private fun EmptySectionMessage(message: String) {
+    Text(
+        text = message,
+        color = CampusMuted,
+        fontSize = 13.sp,
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
+    )
+}
+
+@Composable
+private fun CampusBottomNavigation(
+    selected: String,
+    onHomeClick: () -> Unit,
+    onNewsClick: () -> Unit,
+    onCalendarClick: () -> Unit,
+    onProfileClick: () -> Unit
+) {
+    NavigationBar(containerColor = Color.White) {
+        NavigationBarItem(
+            selected = selected == "Home",
+            onClick = onHomeClick,
+            icon = { Text("\uD83C\uDFE0") },
+            label = { Text("Home") }
+        )
+        NavigationBarItem(
+            selected = selected == "News",
+            onClick = onNewsClick,
+            icon = { Text("\uD83D\uDCF0") },
+            label = { Text("News") }
+        )
+        NavigationBarItem(
+            selected = selected == "Calendar",
+            onClick = onCalendarClick,
+            icon = { Text("\uD83D\uDDD3\uFE0F") },
+            label = { Text("My Posts") }
+        )
+        NavigationBarItem(
+            selected = selected == "Profile",
+            onClick = onProfileClick,
+            icon = { Text("👤") },
+            label = { Text("Profile") }
+        )
     }
 }

@@ -9,4 +9,12 @@ sealed class AppScreens(val route: String) {
     object Profile : AppScreens("profile_route")
 
 
+    object CampusNews : AppScreens("campus_news")
+    object Events : AppScreens("events")
+    data object AddEvent : AppScreens("addEvent")
+    data object AddNews : AppScreens("addNews")
+    data object MyPosts : AppScreens("myposts")
+
+
+
 }

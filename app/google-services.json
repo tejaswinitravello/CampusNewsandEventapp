@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "463855414950",
-    "project_id": "campusnewseventapp",
-    "storage_bucket": "campusnewseventapp.firebasestorage.app"
+    "project_number": "925107462614",
+    "project_id": "campusnewevents",
+    "storage_bucket": "campusnewevents.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:463855414950:android:cfb2d8c40bc33452c7ce67",
+        "mobilesdk_app_id": "1:925107462614:android:77fc3cab657c8308900477",
         "android_client_info": {
           "package_name": "app.campusnewsevents.tejaswinis3567095"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyC8AHPKwQlP68sH1e2Db5s8zaQAlTYjH30"
+          "current_key": "AIzaSyBofO7fHIbcA5uqJUWe3mBtfnjK6Kdx7Oc"
         }
       ],
       "services": {
