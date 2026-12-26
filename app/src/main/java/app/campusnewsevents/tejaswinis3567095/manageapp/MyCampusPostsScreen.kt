@@ -6,11 +6,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,11 +38,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.campusnewsevents.tejaswinis3567095.AppUserData
+import coil.compose.AsyncImage
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
@@ -55,7 +60,8 @@ private data class ManagedNews(
     val id: String,
     val title: String,
     val category: String,
-    val summary: String
+    val summary: String,
+    val imageUrl:String
 )
 
 private data class ManagedEvent(
@@ -63,7 +69,8 @@ private data class ManagedEvent(
     val title: String,
     val dateLabel: String,
     val time: String,
-    val venue: String
+    val venue: String,
+    val imageUrl:String
 )
 
 private data class EventAttendee(
@@ -118,6 +125,8 @@ fun MyCampusPostsScreen(
                             category = item.child("category")
                                 .getValue(String::class.java).orEmpty(),
                             summary = item.child("summary")
+                                .getValue(String::class.java).orEmpty(),
+                            imageUrl = item.child("imageUrl")
                                 .getValue(String::class.java).orEmpty()
                         )
                     }
@@ -145,6 +154,8 @@ fun MyCampusPostsScreen(
                             time = item.child("time")
                                 .getValue(String::class.java).orEmpty(),
                             venue = item.child("venue")
+                                .getValue(String::class.java).orEmpty(),
+                            imageUrl = item.child("imageUrl")
                                 .getValue(String::class.java).orEmpty()
                         )
                     }
@@ -168,7 +179,7 @@ fun MyCampusPostsScreen(
     }
 
     Surface(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
         color = ManageBackground
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -237,13 +248,25 @@ fun MyCampusPostsScreen(
                             colors = CardDefaults.cardColors(containerColor = Color.White),
                             shape = RoundedCornerShape(16.dp)
                         ) {
-                            Column(Modifier.padding(16.dp)) {
+                            Column(Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp)) {
                                 Text(
                                     item.category.ifBlank { "Campus news" },
                                     color = ManageGreen,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
+
+                                if (item.imageUrl.isNotBlank()) {
+                                    AsyncImage(
+                                        model = item.imageUrl,
+                                        contentDescription = item.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize().height(150.dp)
+                                    )
+                                }
+
                                 Text(
                                     item.title,
                                     color = ManageInk,
@@ -281,6 +304,14 @@ fun MyCampusPostsScreen(
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Column(Modifier.padding(16.dp)) {
+                                if (item.imageUrl.isNotBlank()) {
+                                    AsyncImage(
+                                        model = item.imageUrl,
+                                        contentDescription = item.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize().height(150.dp)
+                                    )
+                                }
                                 Text(
                                     item.title,
                                     color = ManageInk,

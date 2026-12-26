@@ -21,6 +21,8 @@ suspend fun uploadImageToCloudinary(
         "https://api.cloudinary.com/v1_1/$CLOUDINARY_CLOUD_NAME/image/upload"
     ).openConnection() as HttpURLConnection
 
+
+
     try {
         connection.requestMethod = "POST"
         connection.doOutput = true
@@ -42,14 +44,36 @@ suspend fun uploadImageToCloudinary(
                 output.write("\r\n".toByteArray())
             }
 
-            writeTextPart("upload_preset", CLOUDINARY_UPLOAD_PRESET)
+//            writeTextPart("upload_preset", CLOUDINARY_UPLOAD_PRESET)
+//
+//            val mimeType = context.contentResolver.getType(imageUri)
+//                ?: "application/octet-stream"
+//
+//            output.write("--$boundary\r\n".toByteArray())
+//            output.write(
+//                "Content-Disposition: form-data; name=\"file\"; filename=\"event-image\"\r\n"
+//                    .toByteArray()
+//            )
+//            output.write("Content-Type: $mimeType\r\n\r\n".toByteArray())
+
+            val uniqueImageName = "campus_event_${UUID.randomUUID()}"
 
             val mimeType = context.contentResolver.getType(imageUri)
                 ?: "application/octet-stream"
 
+            val extension = when (mimeType.lowercase()) {
+                "image/jpeg" -> "jpg"
+                "image/png" -> "png"
+                "image/webp" -> "webp"
+                else -> "img"
+            }
+
+            writeTextPart("upload_preset", CLOUDINARY_UPLOAD_PRESET)
+            writeTextPart("public_id", uniqueImageName)
+
             output.write("--$boundary\r\n".toByteArray())
             output.write(
-                "Content-Disposition: form-data; name=\"file\"; filename=\"event-image\"\r\n"
+                "Content-Disposition: form-data; name=\"file\"; filename=\"$uniqueImageName.$extension\"\r\n"
                     .toByteArray()
             )
             output.write("Content-Type: $mimeType\r\n\r\n".toByteArray())

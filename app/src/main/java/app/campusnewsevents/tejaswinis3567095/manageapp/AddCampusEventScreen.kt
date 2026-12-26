@@ -4,6 +4,7 @@ import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.net.Uri
 import android.util.Base64
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -13,11 +14,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -84,6 +88,7 @@ fun AddCampusEventScreen(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
         selectedImage = uri
+        Log.e("Test","image Selected - $uri")
     }
 
     fun saveEvent(imageUrl: String) {
@@ -146,43 +151,23 @@ fun AddCampusEventScreen(
         isSaving = true
         errorMessage = null
 
-//        val imageUri = selectedImage
-//        if (imageUri == null) {
-//            saveEvent(imageUrl = "")
-//        } else {
-//            val ownerKey = eventOwnerFirebaseKey(posterEmail)
-//            val imageRef = FirebaseStorage.getInstance()
-//                .reference
-//                .child("eventImages/$ownerKey/${UUID.randomUUID()}.jpg")
-//
-//            imageRef.putFile(imageUri)
-//                .continueWithTask { uploadTask ->
-//                    if (!uploadTask.isSuccessful) {
-//                        throw uploadTask.exception
-//                            ?: Exception("Image upload failed.")
-//                    }
-//                    imageRef.downloadUrl
-//                }
-//                .addOnSuccessListener { downloadUri ->
-//                    saveEvent(imageUrl = downloadUri.toString())
-//                }
-//                .addOnFailureListener { error ->
-//                    isSaving = false
-//                    errorMessage = error.message ?: "Could not upload the event image."
-//                }
-//        }
-
         val imageUri = selectedImage
 
         if (imageUri == null) {
+            Log.e("Test","Saving Events without image")
+
             saveEvent(imageUrl = "")
         } else {
             scope.launch {
                 try {
+                    Log.e("Test","Saving Image with Events - $imageUri")
+
                     val cloudinaryUrl = uploadImageToCloudinary(
                         context = context,
                         imageUri = imageUri
                     )
+
+                    Log.e("Test","Cloud Image URL - $cloudinaryUrl")
                     saveEvent(imageUrl = cloudinaryUrl)
                 } catch (error: Exception) {
                     isSaving = false
@@ -193,7 +178,7 @@ fun AddCampusEventScreen(
     }
 
     Surface(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
         color = Color(0xFFF7F8F4)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {

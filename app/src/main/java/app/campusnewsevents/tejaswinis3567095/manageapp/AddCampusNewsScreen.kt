@@ -2,6 +2,7 @@ package app.campusnewsevents.tejaswinis3567095.manageapp
 
 import android.net.Uri
 import android.util.Base64
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -9,10 +10,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -39,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.campusnewsevents.tejaswinis3567095.AppUserData
+import app.campusnewsevents.tejaswinis3567095.LoginScreen
 import coil.compose.AsyncImage
 import com.google.firebase.database.FirebaseDatabase
 import kotlinx.coroutines.launch
@@ -147,11 +152,18 @@ fun AddCampusNewsScreen(
 
         val imageUri = selectedImage
         if (imageUri == null) {
+            Log.e("Test","Saving News without Image")
+
             saveNews(imageUrl = "")
         } else {
             scope.launch {
                 try {
+                    Log.e("Test","Saving Image with News - $imageUri")
+
                     val imageUrl = uploadImageToCloudinary(context, imageUri)
+
+                    Log.e("Test","Cloud Url after upload - $imageUrl")
+
                     saveNews(imageUrl)
                 } catch (error: Exception) {
                     isSaving = false
@@ -162,7 +174,7 @@ fun AddCampusNewsScreen(
     }
 
     Surface(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
         color = NewsScreenBackground
     ) {
         Column(modifier = Modifier.fillMaxSize()) {

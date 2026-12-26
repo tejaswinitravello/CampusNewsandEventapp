@@ -9,12 +9,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -33,10 +36,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
@@ -192,8 +197,19 @@ fun CampusHomeScreen(
     onProfileClick: () -> Unit,
     onRegisterClick: (String) -> Unit
 ) {
+
+    var selectedCategory by remember { mutableStateOf("All") }
+
+    val filteredNews = if (selectedCategory == "All") {
+        news
+    } else {
+        news.filter { it.category.equals(selectedCategory, ignoreCase = true) }
+    }
+
     Surface(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing),
         color = CampusBackground
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -221,14 +237,29 @@ fun CampusHomeScreen(
 
                 item {
                     CategoryRow(
-                        categories = listOf("All", "Announcements", "Campus life", "Academics", "Sports")
+                        categories = listOf(
+                            "All",
+                            "Announcements",
+                            "Campus life",
+                            "Academics",
+                            "Sports"
+                        ),
+                        selectedCategory = selectedCategory,
+                        onCategorySelected = { selectedCategory = it }
                     )
                 }
 
                 item {
-                    val latestNews = news.take(3)
+                    val latestNews = filteredNews.take(3)
+
                     if (latestNews.isEmpty()) {
-                        EmptySectionMessage("No campus news yet")
+                        EmptySectionMessage(
+                            if (selectedCategory == "All") {
+                                "No campus news yet"
+                            } else {
+                                "No news in $selectedCategory yet"
+                            }
+                        )
                     } else {
                         Column(
                             modifier = Modifier.padding(horizontal = 20.dp),
@@ -393,32 +424,42 @@ private fun SectionHeading(
 }
 
 @Composable
-private fun CategoryRow(categories: List<String>) {
+private fun CategoryRow(
+    categories: List<String>,
+    selectedCategory: String,
+    onCategorySelected: (String) -> Unit
+) {
     Row(
         modifier = Modifier
             .horizontalScroll(rememberScrollState())
             .padding(start = 20.dp, end = 8.dp, bottom = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        categories.forEachIndexed { index, category ->
-            val selected = index == 0
+        categories.forEach { category ->
+            val selected = category.equals(selectedCategory, ignoreCase = true)
+
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(if (selected) CampusGreen else Color.White)
-                    .clickable { }
+                    .clickable { onCategorySelected(category) }
                     .padding(horizontal = 15.dp, vertical = 9.dp)
             ) {
                 Text(
-                    category,
+                    text = category,
                     color = if (selected) Color.White else CampusMuted,
                     fontSize = 12.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                    fontWeight = if (selected) {
+                        FontWeight.SemiBold
+                    } else {
+                        FontWeight.Normal
+                    }
                 )
             }
         }
     }
 }
+
 
 @Composable
 private fun NewsCard(
@@ -434,14 +475,27 @@ private fun NewsCard(
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(width = 94.dp, height = 96.dp)
-                .clip(RoundedCornerShape(13.dp))
-                .background(Color(0xFFE4EEE6)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("📰", fontSize = 30.sp)
+
+
+        if (!news.imageUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = news.imageUrl,
+                contentDescription = news.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(width = 96.dp, height = 102.dp)
+                    .clip(RoundedCornerShape(13.dp))
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(width = 96.dp, height = 102.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(Color(0xFFE4EEE6)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("📰", fontSize = 30.sp)
+            }
         }
 
         Column(
@@ -485,8 +539,94 @@ private fun NewsCard(
     }
 }
 
+
+
 @Composable
 private fun EventCard(
+    event: CampusEventItem,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .width(250.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color.White)
+            .clickable(onClick = onClick)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(150.dp)
+                .background(Color(0xFFDCE9DF))
+        ) {
+            if (!event.imageUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = event.imageUrl,
+                    contentDescription = event.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Text(
+                    text = "📅",
+                    modifier = Modifier.align(Alignment.Center),
+                    fontSize = 36.sp
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(14.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(Color.White)
+                    .padding(horizontal = 11.dp, vertical = 7.dp)
+            ) {
+                Text(
+                    text = event.dateLabel,
+                    color = CampusGreen,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(
+                text = event.title,
+                color = CampusInk,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "◷  ${event.time}",
+                color = CampusMuted,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+            Text(
+                text = "⌖  ${event.venue}",
+                color = CampusMuted,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            Text(
+                text = "Register for event  →",
+                color = CampusGreen,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 12.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun EventCardOld(
     event: CampusEventItem,
     onClick: () -> Unit
 ) {

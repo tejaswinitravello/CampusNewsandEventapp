@@ -206,37 +206,33 @@ fun LoginScreen(navController: NavController) {
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        Row(
-            modifier = Modifier.align(Alignment.CenterHorizontally)
-        ) {
-
-            Text(
-                modifier = Modifier,
-                text = "Lost Password?  ",
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    color = colorResource(id = R.color.white),
-                )
-            )
-
-
-            Text(
-                modifier = Modifier
-                    .clickable {
-//                        navController.navigate(AppScreens.ForgotPassword.route) {
-//                            popUpTo(AppScreens.Login.route) {
-//                                inclusive = true
-//                            }
-//                        }
-                    },
-                text = "Reset Now",
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    color = colorResource(id = R.color.white),
-                )
-            )
-
-        }
+//        Row(
+//            modifier = Modifier.align(Alignment.CenterHorizontally)
+//        ) {
+//
+//            Text(
+//                modifier = Modifier,
+//                text = "Lost Password?  ",
+//                textAlign = TextAlign.Center,
+//                style = MaterialTheme.typography.titleMedium.copy(
+//                    color = colorResource(id = R.color.white),
+//                )
+//            )
+//
+//
+//            Text(
+//                modifier = Modifier
+//                    .clickable {
+//
+//                    },
+//                text = "Reset Now",
+//                textAlign = TextAlign.Center,
+//                style = MaterialTheme.typography.titleMedium.copy(
+//                    color = colorResource(id = R.color.white),
+//                )
+//            )
+//
+//        }
 
         Spacer(modifier = Modifier.height(12.dp))
 
